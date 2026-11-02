@@ -1,0 +1,13 @@
+name = "elara-status"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# El historial vive en un solo valor del KV (una escritura por revisión).
+[[kv_namespaces]]
+binding = "ESTADO"
+id = "65fde4b2c9854ed6b7f53491fac330e8"
+
+# Revisa todos los servicios cada 5 minutos desde la red de Cloudflare.
+[triggers]
+crons = ["*/5 * * * *"]
+
