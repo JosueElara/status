@@ -11,7 +11,7 @@ const GRUPOS = [
 
 // `esperado`: códigos HTTP que cuentan como "funciona". Los servidores se revisan en su /health.
 const SERVICIOS = [
-  { id: 'sitio', grupo: 'productos', nombre: 'Sitio y precios', desc: 'elara.li', url: 'https://elara.li/' },
+  { id: 'sitio', grupo: 'productos', nombre: 'Sitio y precios', desc: 'elara.academy', url: 'https://elara.academy/' },
   { id: 'cuenta', grupo: 'productos', nombre: 'Cuenta e inicio de sesión', desc: 'account.elara.li', url: 'https://account.elara.li/' },
   { id: 'app', grupo: 'productos', nombre: 'Elara App', desc: 'app.elara.li', url: 'https://app.elara.li/' },
   { id: 'pagos', grupo: 'productos', nombre: 'Pagos', desc: 'checkout.elara.li', url: 'https://checkout.elara.li/' },
@@ -23,6 +23,7 @@ const SERVICIOS = [
   { id: 'docs', grupo: 'productos', nombre: 'Docs', desc: 'docs.elara.li', url: 'https://docs.elara.li/' },
   { id: 'design', grupo: 'productos', nombre: 'Design', desc: 'design.elara.li', url: 'https://design.elara.li/' },
   { id: 'share', grupo: 'productos', nombre: 'Share', desc: 'share.elara.li', url: 'https://share.elara.li/' },
+  { id: 'enlaces', grupo: 'servidores', nombre: 'Enlaces cortos y pagos', desc: 'elara.li', url: 'https://elara.li/api/geo' },
   { id: 'jano', grupo: 'servidores', nombre: 'Inicio de sesión', desc: 'jano.elara.li', url: 'https://jano.elara.li/health' },
   { id: 'plutus', grupo: 'servidores', nombre: 'Suscripciones y pagos', desc: 'plutus.elara.li', url: 'https://plutus.elara.li/health' },
   { id: 'eris', grupo: 'servidores', nombre: 'Juegos de Elara Play', desc: 'eris.elara.li', url: 'https://eris.elara.li/health' },
