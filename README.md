@@ -2,7 +2,7 @@
 
 Página de estado de Elara Academy: <https://status.elara.li>
 
-Un Worker de Cloudflare (`worker.js`) revisa cada 5 minutos los productos y servidores de Elara,
+Un Worker de Cloudflare (`worker.js`) revisa cada 5 minutos los productos de Elara (cada uno en varias direcciones internas, que no se publican),
 guarda el historial en un valor del KV `ESTADO` y sirve la página (`/`) y su JSON (`/api/estado`).
 
 - **Agregar o quitar un servicio:** editar `SERVICIOS` en `worker.js` y desplegar con `npx wrangler deploy`.

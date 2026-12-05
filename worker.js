@@ -4,33 +4,20 @@
 // GitHub Actions dejó de funcionar (node_libcurl no carga en Node 24) y que GitHub desactiva por inactividad.
 import { LOGO_BLANCO, FAVICON } from './assets.js';
 
-const GRUPOS = [
-  { id: 'productos', nombre: 'Productos', desc: 'Lo que usan docentes y alumnos.' },
-  { id: 'servidores', nombre: 'Servidores', desc: 'Los servicios que hay detrás de cada producto.' },
-];
+const GRUPOS = [{ id: 'productos', nombre: 'Productos', desc: 'Lo que usan docentes y alumnos.' }];
 
-// `esperado`: códigos HTTP que cuentan como "funciona". Los servidores se revisan en su /health.
+// `urls`: direcciones internas. El producto "funciona" solo si todas responden `esperado`.
+// Nada de esto sale al público: la página y /api/estado solo muestran `id` y `nombre`.
 const SERVICIOS = [
-  { id: 'sitio', grupo: 'productos', nombre: 'Sitio y precios', desc: 'elara.academy', url: 'https://elara.academy/' },
-  { id: 'cuenta', grupo: 'productos', nombre: 'Cuenta e inicio de sesión', desc: 'account.elara.li', url: 'https://account.elara.li/' },
-  { id: 'app', grupo: 'productos', nombre: 'Elara App', desc: 'app.elara.li', url: 'https://app.elara.li/' },
-  { id: 'pagos', grupo: 'productos', nombre: 'Pagos', desc: 'checkout.elara.li', url: 'https://checkout.elara.li/' },
-  { id: 'rubra', grupo: 'productos', nombre: 'Rubra', desc: 'rubra.elara.li', url: 'https://rubra.elara.li/' },
-  { id: 'notebook', grupo: 'productos', nombre: 'Notebook', desc: 'notebook.elara.li', url: 'https://notebook.elara.li/' },
-  { id: 'play', grupo: 'productos', nombre: 'Elara Play', desc: 'play.elara.li', url: 'https://play.elara.li/' },
-  { id: 'merk', grupo: 'productos', nombre: 'Merk', desc: 'merk.kids', url: 'https://merk.kids/' },
-  { id: 'labs', grupo: 'productos', nombre: 'Labs', desc: 'labs.elara.li', url: 'https://labs.elara.li/' },
-  { id: 'docs', grupo: 'productos', nombre: 'Docs', desc: 'docs.elara.li', url: 'https://docs.elara.li/' },
-  { id: 'design', grupo: 'productos', nombre: 'Design', desc: 'design.elara.li', url: 'https://design.elara.li/' },
-  { id: 'share', grupo: 'productos', nombre: 'Share', desc: 'share.elara.li', url: 'https://share.elara.li/' },
-  { id: 'enlaces', grupo: 'servidores', nombre: 'Enlaces cortos y pagos', desc: 'elara.li', url: 'https://elara.li/api/geo' },
-  { id: 'jano', grupo: 'servidores', nombre: 'Inicio de sesión', desc: 'jano.elara.li', url: 'https://jano.elara.li/health' },
-  { id: 'plutus', grupo: 'servidores', nombre: 'Suscripciones y pagos', desc: 'plutus.elara.li', url: 'https://plutus.elara.li/health' },
-  { id: 'eris', grupo: 'servidores', nombre: 'Juegos de Elara Play', desc: 'eris.elara.li', url: 'https://eris.elara.li/health' },
-  { id: 'ares', grupo: 'servidores', nombre: 'Rubra: calificación', desc: 'ares.elara.li', url: 'https://ares.elara.li/health' },
-  { id: 'appapi', grupo: 'servidores', nombre: 'Elara App: datos', desc: 'app-api.elara.li', url: 'https://app-api.elara.li/health' },
-  { id: 'nyx', grupo: 'servidores', nombre: 'Notebook: datos', desc: 'nyx.elara.li', url: 'https://nyx.elara.li/health' },
+  { id: 'sitio', nombre: 'Sitio y precios', urls: ['https://elara.academy/'] },
+  { id: 'cuenta', nombre: 'Cuenta e inicio de sesión', urls: ['https://account.elara.li/', 'https://jano.elara.li/health'] },
+  { id: 'app', nombre: 'Elara App', urls: ['https://app.elara.li/', 'https://app-api.elara.li/health'] },
+  { id: 'rubra', nombre: 'Rubra', urls: ['https://ares.elara.li/health'] },
+  { id: 'play', nombre: 'Elara Play', urls: ['https://play.elara.li/', 'https://eris.elara.li/health'] },
+  { id: 'pagos', nombre: 'Pagos', urls: ['https://checkout.elara.li/', 'https://plutus.elara.li/health'] },
+  { id: 'labs', nombre: 'Labs', urls: ['https://labs.elara.li/'] },
 ].map((s) => ({ esperado: [200], ...s }));
+const IDS = new Set(SERVICIOS.map((s) => s.id));
 
 const TIMEOUT_MS = 8000;
 const LENTO_MS = 3000; // responde, pero tarda: se marca "lento", no "caído"
@@ -38,23 +25,36 @@ const RECIENTES = 288; // 24 h a una revisión cada 5 min
 const DIAS = 90;
 const OBSOLETO_MS = 15 * 60 * 1000;
 
-async function revisar(s) {
+async function consultar(url) {
   const t0 = Date.now();
   try {
-    const r = await fetch(s.url, {
+    const r = await fetch(url, {
       redirect: 'manual',
       headers: { 'user-agent': 'ElaraStatus/1.0 (+https://status.elara.li)' },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     r.body?.cancel();
-    return { id: s.id, ok: s.esperado.includes(r.status), codigo: r.status, ms: Date.now() - t0 };
+    return { codigo: r.status, ms: Date.now() - t0 };
   } catch {
-    return { id: s.id, ok: false, codigo: 0, ms: Date.now() - t0 };
+    return { codigo: 0, ms: Date.now() - t0 };
   }
+}
+
+async function revisar(s) {
+  const rs = await Promise.all(s.urls.map(consultar));
+  const malo = rs.find((r) => !s.esperado.includes(r.codigo));
+  return { id: s.id, ok: !malo, codigo: (malo ?? rs[0]).codigo, ms: Math.max(...rs.map((r) => r.ms)) };
 }
 
 async function correr(env) {
   const d = (await env.ESTADO.get('datos', 'json')) || { servicios: {}, dias: {}, incidentes: [], actualizado: null };
+  // Limpieza única: el historial de Rubra venía de una revisión que daba "Caído" por la respuesta 308 de su página.
+  if (!d.rubraLimpia) {
+    delete d.servicios.rubra;
+    for (const k of Object.keys(d.dias)) delete d.dias[k].rubra;
+    d.incidentes = d.incidentes.filter((i) => i.id !== 'rubra');
+    d.rubraLimpia = true;
+  }
   const ahora = new Date();
   const iso = ahora.toISOString();
   const dia = iso.slice(0, 10);
@@ -95,21 +95,22 @@ function publico(d) {
     actualizado: d.actualizado,
     grupos: GRUPOS.map((g) => ({
       ...g,
-      servicios: SERVICIOS.filter((s) => s.grupo === g.id).map((s) => {
+      servicios: SERVICIOS.map((s) => {
         const e = d.servicios[s.id] || {};
         const por = dias.map((x) => d.dias[x]?.[s.id] || null);
         const ult = por.slice(-30).filter(Boolean);
         const checks = ult.reduce((a, c) => a + c[0], 0);
         const fallas = ult.reduce((a, c) => a + c[1], 0);
         return {
-          id: s.id, nombre: s.nombre, desc: s.desc,
+          id: s.id, nombre: s.nombre,
           estado: e.estado || 'desconocido', ms: e.ms ?? null, desde: e.desde || null,
           uptime30: checks ? Math.round(((checks - fallas) / checks) * 10000) / 100 : null,
           dias: por.map((c, i) => (c ? [dias[i], c[0], c[1]] : [dias[i], 0, 0])),
         };
       }),
     })),
-    incidentes: d.incidentes.map((i) => ({ ...i, nombre: nombre[i.id] || i.id })),
+    // Solo incidentes de productos vigentes; los de servicios retirados no salen.
+    incidentes: d.incidentes.filter((i) => IDS.has(i.id)).map((i) => ({ inicio: i.inicio, fin: i.fin, nombre: nombre[i.id] })),
   };
 }
 
@@ -143,7 +144,7 @@ function pagina(inicial) {
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Estado · Elara Academy</title>
-<meta name="description" content="Estado en tiempo real de los productos y servidores de Elara Academy." />
+<meta name="description" content="Estado en tiempo real de los productos de Elara Academy." />
 <meta name="theme-color" content="#6D28D9" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
@@ -231,7 +232,7 @@ function pinta(d){
   document.getElementById('actualizado').textContent='Última revisión '+hace(d.actualizado);
   var h=d.grupos.map(function(g){
     return '<section class="grupo"><header><h2>'+esc(g.nombre)+'</h2><p>'+esc(g.desc)+'</p></header>'+g.servicios.map(function(s){
-      return '<div class="fila"><div class="nom">'+esc(s.nombre)+'<small>'+esc(s.desc)+'</small></div>'
+      return '<div class="fila"><div class="nom">'+esc(s.nombre)+'</div>'
         +'<div class="barra-w"><div class="barra" role="img" aria-label="Historial de 90 días">'+s.dias.map(celda).join('')+'</div><div class="leyenda"><span>Hace 90 días</span><span>'+(s.uptime30==null?'Sin datos':s.uptime30+' % en 30 días')+'</span><span>Hoy</span></div></div>'
         +'<div class="est"><span class="badge '+s.estado+'">'+E[s.estado]+'</span><small>'+(s.ms!=null?s.ms+' ms':'')+'</small></div></div>';
     }).join('')+'</section>';
